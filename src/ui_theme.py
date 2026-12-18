@@ -108,7 +108,7 @@ def render_brand_footer() -> None:
         <span class="footer-separator">|</span>
         <a href="https://www.linkedin.com/in/srinivas-t-a-557637119/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
         <span class="footer-separator">•</span>
-        <a href="https://github.io" target="_blank" rel="noopener noreferrer">Portfolio</a>
+        <a href="https://srinivasta.github.io" target="_blank" rel="noopener noreferrer">Portfolio</a>
         <span class="footer-separator">•</span>
         <a href="mailto:tasrinivass@gmail.com">Email</a>
         <span class="footer-disclaimer">⚖️ Enterprise 4C's Mortgage Underwriting &amp; Policy Simulation Software — Analytical &amp; compliance sandbox use only; does not constitute formal credit approval or legal lending advice.</span>
