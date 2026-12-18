@@ -8,36 +8,82 @@ from src.data.repository import AuditRepository
 from src.ai_analyst import UnderwritingAICopilot
 from src.reporting import generate_audit_pdf
 
-st.set_page_config(page_title="Tanakala AI | Enterprise 4C's Policy Engine", layout="wide")
+# ==========================================
+# 1. PAGE CONFIGURATION & HEADER
+# ==========================================
+st.set_page_config(
+    page_title="Tanakala AI | Enterprise 4C's Policy Engine",
+    page_icon="🏦",
+    layout="wide",
+)
 st.title("🏦 Moder 4C's Dynamic Policy Engine & Simulator")
-st.markdown("Enterprise Mortgage Underwriting & Regulatory Audit Platform (**Credit, Capacity, Collateral, Capital**).")
+st.markdown(
+    "Enterprise Mortgage Underwriting & Regulatory Audit Platform "
+    "(**Credit, Capacity, Collateral, Capital**)."
+)
 
+# Load baseline policy rules from YAML (Policy-as-Code)
 with open("config/us_agency_2026_v1.yaml", "r") as f:
     raw_cfg = yaml.safe_load(f)
 default_thresholds = raw_cfg["thresholds"]
 base_policy_id = raw_cfg["policy_metadata"]["policy_id"]
 
-# 1. Sidebar: Data Source (GitHub Repo or CSV Upload)
+# ==========================================
+# 2. SIDEBAR: PORTFOLIO DATA INGESTION
+# ==========================================
 st.sidebar.header("📁 1. Portfolio Data Source")
 source_mode = st.sidebar.radio(
     "Select Data Source",
     ["GitHub Repo Sample (Default)", "Upload CSV File"],
 )
 
-if source_mode == "Upload CSV File":
-    uploaded = st.sidebar.file_uploader("Upload Loan Portfolio (.csv)", type=["csv"])
-    df_raw = PortfolioDataLoader.from_csv_upload(uploaded) if uploaded else PortfolioDataLoader.from_github_repo()
-else:
-    df_raw = PortfolioDataLoader.from_github_repo()
+try:
+    if source_mode == "Upload CSV File":
+        uploaded = st.sidebar.file_uploader("Upload Loan Portfolio (.csv)", type=["csv"])
+        if uploaded is not None:
+            df_raw = PortfolioDataLoader.from_csv_upload(uploaded)
+            st.sidebar.caption(f"✅ Loaded uploaded file: `{uploaded.name}`")
+        else:
+            df_raw = PortfolioDataLoader.from_github_repo()
+            st.sidebar.caption("ℹ️ Awaiting CSV upload — showing GitHub sample dataset.")
+    else:
+        df_raw = PortfolioDataLoader.from_github_repo()
+        st.sidebar.caption("✅ Loaded bundled GitHub repository dataset.")
+except Exception as e:
+    st.sidebar.error(f"Data Load Error: {e}")
+    df_raw = PortfolioDataLoader.generate_synthetic(n_rows=200)
 
-# 2. Sidebar: Underwriting Policy Gates
+# ==========================================
+# 3. SIDEBAR: UNDERWRITING POLICY GATES
+# ==========================================
 st.sidebar.header("⚙️ 2. Underwriting Policy Gates")
-fico_val = st.sidebar.slider("Minimum FICO (Credit)", 550, 750, default_thresholds["min_fico_score"])
-dti_val = st.sidebar.slider("Maximum DTI Cap (Capacity)", 0.10, 0.70, float(default_thresholds["max_dti_ratio"]), step=0.01)
-ltv_val = st.sidebar.slider("Maximum LTV Cap (Collateral)", 50.0, 100.0, float(default_thresholds["max_ltv_ratio"]), step=0.5)
-emp_val = st.sidebar.slider("Min Employment Years (Capital)", 0, 10, default_thresholds["min_employment_years"])
+fico_val = st.sidebar.slider(
+    "Minimum FICO (Credit)", 550, 750, int(default_thresholds["min_fico_score"])
+)
+dti_val = st.sidebar.slider(
+    "Maximum DTI Cap (Capacity)",
+    0.10,
+    0.70,
+    float(default_thresholds["max_dti_ratio"]),
+    step=0.01,
+)
+ltv_val = st.sidebar.slider(
+    "Maximum LTV Cap (Collateral)",
+    50.0,
+    100.0,
+    float(default_thresholds["max_ltv_ratio"]),
+    step=0.5,
+)
+emp_val = st.sidebar.slider(
+    "Min Employment Years (Capital)",
+    0,
+    10,
+    int(default_thresholds["min_employment_years"]),
+)
 
-# 3. Sidebar: Optional Google Gemini API
+# ==========================================
+# 4. SIDEBAR: OPTIONAL GOOGLE GEMINI AI
+# ==========================================
 st.sidebar.header("✨ 3. Google Gemini AI (Optional)")
 secret_key = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
 user_gemini_key = st.sidebar.text_input(
@@ -46,64 +92,128 @@ user_gemini_key = st.sidebar.text_input(
     type="password",
     help="Works with or without an API key. Add a Gemini key for AI Risk Copilot insights.",
 )
+
 copilot = UnderwritingAICopilot(api_key=user_gemini_key)
 if copilot.is_enabled:
     st.sidebar.success("🟢 Gemini AI Copilot Active")
 else:
     st.sidebar.info("⚪ Running in Standard Deterministic Mode")
 
+# ==========================================
+# 5. DETERMINISTIC 4C'S ENGINE EXECUTION
+# ==========================================
 active_policy = PolicyConfig(
     policy_id=base_policy_id,
-    allow_prior_default=default_thresholds["allow_prior_default"],
+    allow_prior_default=bool(default_thresholds["allow_prior_default"]),
     min_fico_score=fico_val,
     max_dti_ratio=dti_val,
     max_ltv_ratio=ltv_val,
     min_employment_years=emp_val,
 )
 
-# Run Deterministic 4C's Engine
 engine = UnderwritingEngine(active_policy)
 df_evaluated = engine.evaluate_portfolio(df_raw)
 counts = df_evaluated["Decision"].value_counts()
 
-# Dashboard Layout
+# Generate Executive Risk Memo (Gemini AI or Deterministic Fallback)
+ai_active_for_run = copilot.is_enabled
+try:
+    memo = copilot.generate_executive_brief(df_evaluated, active_policy)
+except Exception as e:
+    ai_active_for_run = False
+    memo = UnderwritingAICopilot(api_key=None).generate_executive_brief(
+        df_evaluated, active_policy
+    )
+    st.warning(f"Gemini API fallback triggered ({e}). Using deterministic audit summary.")
+
+# ==========================================
+# 6. DASHBOARD ANALYTICS & AUDIT EXPORTS
+# ==========================================
 col1, col2 = st.columns(2)
+
 with col1:
     st.subheader("Approval vs. Decline Breakdown")
-    fig = go.Figure(data=[go.Pie(labels=counts.index, values=counts.values, hole=0.4)])
-    fig.update_layout(margin=dict(t=10, b=10, l=10, r=10))
+    fig = go.Figure(
+        data=[
+            go.Pie(
+                labels=counts.index,
+                values=counts.values,
+                hole=0.4,
+                marker=dict(
+                    colors=["#2ecc71", "#e74c3c", "#f39c12", "#3498db", "#9b59b6"]
+                ),
+            )
+        ]
+    )
+    fig.update_layout(margin=dict(t=10, b=10, l=10, r=10), showlegend=True)
     st.plotly_chart(fig, use_container_width=True)
 
 with col2:
     st.subheader("Portfolio Metrics & Audit Exports")
     app_count = int(counts.get("Approved", 0))
-    app_rate = round((app_count / len(df_evaluated) * 100), 1)
+    total_apps = len(df_evaluated)
+    app_rate = round((app_count / total_apps) * 100, 1) if total_apps > 0 else 0.0
 
     m1, m2, m3 = st.columns(3)
-    m1.metric("Applications", len(df_evaluated))
+    m1.metric("Applications", total_apps)
     m2.metric("Approved", app_count)
     m3.metric("Approval Rate", f"{app_rate}%")
 
+    st.divider()
+
+    # Commit Run to Immutable Audit Database
     if st.button("💾 Commit Run to Audit Database", use_container_width=True):
         repo = AuditRepository()
-        repo.log_simulation(active_policy.policy_id, active_policy.model_dump(), df_evaluated)
-        st.success("Simulation run logged to Audit Database.")
+        repo.log_simulation(
+            active_policy.policy_id, active_policy.model_dump(), df_evaluated
+        )
+        st.success("✅ Simulation run permanently logged to Audit Database.")
 
-    csv_data = df_evaluated[df_evaluated["Decision"] == "Approved"].to_csv(index=False).encode("utf-8")
-    st.download_button("📥 Export Approved_Batch.csv", data=csv_data, file_name="Approved_Batch.csv", use_container_width=True)
+    # Export Approved Batch CSV
+    csv_data = (
+        df_evaluated[df_evaluated["Decision"] == "Approved"]
+        .to_csv(index=False)
+        .encode("utf-8")
+    )
+    st.download_button(
+        "📥 Export Approved_Batch.csv",
+        data=csv_data,
+        file_name="Approved_Batch.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
 
-    pdf_bytes = generate_audit_pdf(df_evaluated, active_policy)
-    st.download_button("📄 Download Tanakala Audit PDF", data=pdf_bytes, file_name="Audit_Report.pdf", mime="application/pdf", use_container_width=True)
+    # Export Tanakala AI Compliance PDF (Includes Risk Memo)
+    pdf_bytes = generate_audit_pdf(
+        df_evaluated,
+        active_policy,
+        executive_memo=memo,
+        ai_enabled=ai_active_for_run,
+    )
+    st.download_button(
+        "📄 Download Tanakala Audit PDF",
+        data=pdf_bytes,
+        file_name="Audit_Report.pdf",
+        mime="application/pdf",
+        use_container_width=True,
+    )
 
-# Executive Risk Memo (Works With or Without Gemini API)
+# ==========================================
+# 7. EXECUTIVE RISK MEMO & AUDIT TRAIL
+# ==========================================
 st.divider()
 st.subheader("🧠 Executive Underwriting Risk Memo")
-try:
-    memo = copilot.generate_executive_brief(df_evaluated, active_policy)
-    st.markdown(memo)
-except Exception as e:
-    st.warning(f"Gemini API unavailable ({e}). Showing deterministic summary instead.")
-    st.markdown(UnderwritingAICopilot(api_key=None).generate_executive_brief(df_evaluated, active_policy))
+st.markdown(memo)
 
+st.divider()
 st.subheader("📋 Loan-Level Audit Trail (ECOA Adverse Action Codes)")
-st.dataframe(df_evaluated.head(20), use_container_width=True)
+
+
+def _highlight_decision(val: str) -> str:
+    return "background-color: #d4edda; color: #155724" if val == "Approved" else "background-color: #f8d7da; color: #721c24"
+
+
+st.dataframe(
+    df_evaluated.style.map(_highlight_decision, subset=["Decision"]),
+    use_container_width=True,
+)
