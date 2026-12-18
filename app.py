@@ -7,15 +7,18 @@ from src.data.loader import PortfolioDataLoader
 from src.data.repository import AuditRepository
 from src.ai_analyst import UnderwritingAICopilot
 from src.reporting import generate_audit_pdf
+from src.ui_theme import inject_app_css, render_brand_footer
 
 # ==========================================
-# 1. PAGE CONFIGURATION & HEADER
+# 1. PAGE CONFIGURATION & THEME INJECTION
 # ==========================================
 st.set_page_config(
     page_title="Tanakala AI | Enterprise 4C's Policy Engine",
     page_icon="🏦",
     layout="wide",
 )
+inject_app_css()
+
 st.title("🏦 Moder 4C's Dynamic Policy Engine & Simulator")
 st.markdown(
     "Enterprise Mortgage Underwriting & Regulatory Audit Platform "
@@ -140,12 +143,18 @@ with col1:
                 values=counts.values,
                 hole=0.4,
                 marker=dict(
-                    colors=["#2ecc71", "#e74c3c", "#f39c12", "#3498db", "#9b59b6"]
+                    colors=["#10b981", "#ef4444", "#f59e0b", "#3b82f6", "#8b5cf6"]
                 ),
             )
         ]
     )
-    fig.update_layout(margin=dict(t=10, b=10, l=10, r=10), showlegend=True)
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(t=10, b=10, l=10, r=10),
+        showlegend=True,
+    )
     st.plotly_chart(fig, use_container_width=True)
 
 with col2:
@@ -210,10 +219,15 @@ st.subheader("📋 Loan-Level Audit Trail (ECOA Adverse Action Codes)")
 
 
 def _highlight_decision(val: str) -> str:
-    return "background-color: #d4edda; color: #155724" if val == "Approved" else "background-color: #f8d7da; color: #721c24"
+    if val == "Approved":
+        return "background-color: rgba(16, 185, 129, 0.22); color: #6ee7b7; font-weight: 600;"
+    return "background-color: rgba(239, 68, 68, 0.22); color: #fca5a5; font-weight: 600;"
 
 
 st.dataframe(
     df_evaluated.style.map(_highlight_decision, subset=["Decision"]),
     use_container_width=True,
 )
+
+# Render Branded Sticky Footer
+render_brand_footer()
