@@ -20,6 +20,17 @@ class UnderwritingAICopilot:
         app_rate = round((approved / total) * 100, 1) if total > 0 else 0.0
         declines = counts[counts.index != "Approved"].to_dict()
 
+        # Pre-calculate exact decline shares in Python to prevent LLM math errors
+        total_declines = total - approved
+        decline_breakdown = (
+            {
+                reason: f"{count} loans ({round((count / total_declines) * 100, 1)}% of declines)"
+                for reason, count in declines.items()
+            }
+            if total_declines > 0
+            else {}
+        )
+
         # Deterministic Fallback (Runs when no Gemini API Key is provided)
         if not self.is_enabled:
             top_bottleneck = max(declines, key=declines.get) if declines else "None (100% Approved)"
@@ -44,11 +55,14 @@ class UnderwritingAICopilot:
         3. Specific policy threshold adjustment to safely optimize volume without excessive credit risk
         4. Compliance note regarding ECOA Adverse Action distribution
 
+        IMPORTANT: Use only the pre-calculated figures and percentages provided below; do not perform independent arithmetic.
+
         Policy ID: {policy.policy_id}
         Thresholds: Min FICO={policy.min_fico_score}, Max DTI={policy.max_dti_ratio:.0%}, Max LTV={policy.max_ltv_ratio}%, Min Tenure={policy.min_employment_years} yrs
         Total Applications: {total}
         Approved: {approved} ({app_rate}%)
-        Decline Breakdown: {declines}
+        Total Declined: {total_declines}
+        Decline Breakdown: {decline_breakdown}
         """
 
         response = client.models.generate_content(
