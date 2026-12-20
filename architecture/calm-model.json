@@ -1,5 +1,5 @@
 {
-  "$schema": "https://finos.org",
+  "$schema": "https://calm.finos.org/release/1.0/meta/calm.json",
   "unique-id": "moder-4cs-dynamic-policy-engine",
   "name": "Moder 4C's Dynamic Policy Engine & MCP Underwriting Service",
   "description": "Policy-as-Code mortgage underwriting engine with deterministic ECOA compliance gates, immutable audit persistence, and MCP agent tooling.",
