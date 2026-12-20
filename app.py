@@ -288,5 +288,91 @@ st.dataframe(
     use_container_width=True,
 )
 
+# ==========================================
+# 7. AGENTIC MCP SERVER & FINOS CALM GOVERNANCE
+# ==========================================
+import json
+
+st.divider()
+st.subheader("🤖 Agentic MCP Server & FINOS CALM Architecture Governance")
+
+mcp_tab, calm_tab = st.tabs([
+    "🔌 Live MCP Tool Sandbox (evaluate_4cs_underwriting)",
+    "🏛️ FINOS CALM Architecture & Controls",
+])
+
+with mcp_tab:
+  st.caption(
+      "Simulate an autonomous AI agent (Google ADK / LangGraph) invoking "
+      "`src/mcp_server.py` with schema validation and Human-in-the-Loop (HITL) gating."
+  )
+  c1, c2, c3 = st.columns(3)
+  mcp_loan_id = c1.text_input("Loan ID", value="LN-90001")
+  mcp_fico = c2.number_input("FICO Score", 300, 850, 725)
+  mcp_dti = c3.number_input("DTI Ratio (Decimal)", 0.05, 0.95, 0.36, step=0.01)
+
+  c4, c5, c6 = st.columns(3)
+  mcp_ltv = c4.number_input("LTV Ratio (%)", 10.0, 120.0, 78.0, step=1.0)
+  mcp_emp = c5.number_input("Employment Years", 0.0, 40.0, 4.0, step=0.5)
+  mcp_amt = c6.number_input(
+      "Loan Amount ($)",
+      10000.0,
+      2000000.0,
+      850000.0,
+      step=25000.0,
+      help="Amounts > $766,550 trigger mandatory Human-in-the-Loop escalation.",
+  )
+
+  if st.button("▶️ Execute MCP Agent Tool Call", use_container_width=True):
+    try:
+      from src.mcp_server import evaluate_4cs_underwriting
+
+      mcp_response = evaluate_4cs_underwriting(
+          loan_id=mcp_loan_id,
+          fico=int(mcp_fico),
+          dti_ratio=float(mcp_dti),
+          ltv_ratio=float(mcp_ltv),
+          employment_years=float(mcp_emp),
+          loan_amount=float(mcp_amt),
+          annual_income=220000.0,
+          prior_default=False,
+      )
+      if mcp_response.get("requires_human_approval"):
+        st.warning(
+            "⚠️ Human-in-the-Loop (HITL) Escalation Triggered — Routed to Senior Underwriter Queue"
+        )
+      elif mcp_response.get("decision") == "APPROVE":
+        st.success("✅ MCP Tool Execution: Auto-Approved Within Policy")
+      else:
+        st.error("🛑 MCP Tool Execution: Declined with ECOA Reason Codes")
+
+      st.json(mcp_response)
+    except Exception as e:
+      st.error(f"MCP Validation / Execution Error: {e}")
+
+with calm_tab:
+  st.caption(
+      "Machine-readable architecture-as-code loaded directly from `architecture/calm-model.json`."
+  )
+  try:
+    with open("architecture/calm-model.json", "r") as calm_file:
+      calm_data = json.load(calm_file)
+
+    col_nodes, col_controls = st.columns(2)
+    with col_nodes:
+      st.markdown("**System Nodes**")
+      for node in calm_data.get("nodes", []):
+        st.markdown(f"- **{node['name']}** (`{node['node-type']}`)")
+
+    with col_controls:
+      st.markdown("**Active Compliance Controls**")
+      for ctrl_id, ctrl_info in calm_data.get("controls", {}).items():
+        st.markdown(f"- **{ctrl_id}:** {ctrl_info['description']}")
+
+    with st.expander("View Raw FINOS CALM JSON Artifact"):
+      st.json(calm_data)
+  except Exception as e:
+    st.info(f"FINOS CALM artifact preview unavailable: {e}")
+
 # Render Branded Sticky Footer
 render_brand_footer()
