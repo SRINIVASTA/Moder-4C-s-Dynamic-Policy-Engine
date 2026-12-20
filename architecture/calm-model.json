@@ -1,0 +1,78 @@
+{
+  "$schema": "https://finos.org",
+  "unique-id": "moder-4cs-dynamic-policy-engine",
+  "name": "Moder 4C's Dynamic Policy Engine & MCP Underwriting Service",
+  "description": "Policy-as-Code mortgage underwriting engine with deterministic ECOA compliance gates, immutable audit persistence, and MCP agent tooling.",
+  "nodes": [
+    {
+      "unique-id": "streamlit-ui",
+      "node-type": "actor",
+      "name": "Underwriter Command Center (Streamlit)",
+      "description": "Interactive policy sandbox and batch audit dashboard."
+    },
+    {
+      "unique-id": "mcp-underwriting-server",
+      "node-type": "service",
+      "name": "4C's MCP Underwriting Server",
+      "description": "Schema-enforced Model Context Protocol server exposing deterministic underwriting rules and HITL escalation gates."
+    },
+    {
+      "unique-id": "policy-config-store",
+      "node-type": "database",
+      "name": "Versioned Policy-as-Code Repository",
+      "description": "Immutable YAML guidelines (FNMA-4C-2026.1) validated via Pydantic schemas."
+    },
+    {
+      "unique-id": "audit-ledger-db",
+      "node-type": "database",
+      "name": "SQLAlchemy Compliance Audit Ledger",
+      "description": "Append-only SQLite/PostgreSQL store recording trace IDs, ECOA reason codes, and policy versions."
+    },
+    {
+      "unique-id": "gemini-risk-copilot",
+      "node-type": "service",
+      "name": "Gemini 2.5 Flash Risk Analyst",
+      "description": "Zero-hallucination narrative generator fed strictly with Python pre-computed ratios and deterministic rule fallback."
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "ui-to-engine",
+      "relationship-type": {
+        "interacts": {
+          "actor": "streamlit-ui",
+          "nodes": ["mcp-underwriting-server"]
+        }
+      }
+    },
+    {
+      "unique-id": "engine-reads-policy",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "mcp-underwriting-server" },
+          "destination": { "node": "policy-config-store" }
+        }
+      }
+    },
+    {
+      "unique-id": "engine-writes-audit",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "mcp-underwriting-server" },
+          "destination": { "node": "audit-ledger-db" }
+        }
+      }
+    }
+  ],
+  "controls": {
+    "ecoa-determinism": {
+      "description": "All adverse action codes (R01-R05) are computed deterministically in NumPy/Python prior to LLM commentary."
+    },
+    "human-in-the-loop-gating": {
+      "description": "Loans exceeding conforming limits or borderline risk thresholds automatically route to manual senior underwriter review."
+    },
+    "transport-security": {
+      "description": "All external compliance PDF dispatches enforce SMTP over TLS (Port 587)."
+    }
+  }
+}
