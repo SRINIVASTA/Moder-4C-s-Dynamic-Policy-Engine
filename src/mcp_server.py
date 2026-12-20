@@ -2,10 +2,18 @@ from datetime import datetime, timezone
 import json
 import logging
 import uuid
-from mcp.server.fastmcp import FastMCP
 import pandas as pd
 from pydantic import BaseModel, Field
 import yaml
+
+try:
+  from mcp.server.mcpserver import MCPServer
+
+  mcp = MCPServer("Moder4CsUnderwritingMCP", version="2026.1.0")
+except ImportError:
+  from mcp.server.fastmcp import FastMCP
+
+  mcp = FastMCP("Moder4CsUnderwritingMCP")
 
 from src.data.repository import AuditRepository
 from src.engine import UnderwritingEngine
@@ -13,8 +21,6 @@ from src.schemas import PolicyConfig
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 audit_logger = logging.getLogger("moder_mcp_audit")
-
-mcp = FastMCP("Moder4CsUnderwritingMCP")
 
 
 def _load_active_policy() -> PolicyConfig:
