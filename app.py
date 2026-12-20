@@ -294,7 +294,10 @@ st.dataframe(
 import json
 
 st.divider()
-st.subheader("🤖 Agentic MCP Server & FINOS CALM Architecture Governance")
+with st.expander(
+    "🛠️ Developer & Architecture Governance (MCP Server + FINOS CALM)",
+    expanded=False,
+):
 
 mcp_tab, calm_tab = st.tabs([
     "🔌 Live MCP Tool Sandbox (evaluate_4cs_underwriting)",
